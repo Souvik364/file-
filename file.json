@@ -1,0 +1,226 @@
+{
+  "workflow": {
+    "name": "Autonomous Restaurant Bot",
+    "description": "WhatsApp restaurant bot using n8n, Google Gemini AI, and Google Sheets",
+    "platform": "n8n.cloud",
+    "components": [
+      {
+        "step": 1,
+        "name": "Automation Hub Setup",
+        "service": "n8n",
+        "actions": [
+          {
+            "action": "create_account",
+            "platform": "n8n.cloud",
+            "account_type": "free"
+          },
+          {
+            "action": "create_workflow",
+            "workflow_type": "blank"
+          }
+        ]
+      },
+      {
+        "step": 2,
+        "name": "AI Brain Configuration",
+        "components": [
+          {
+            "node_type": "AI Agent",
+            "role": "central_logic_hub",
+            "description": "Core decision-making component"
+          },
+          {
+            "node_type": "Google Gemini Chat Model",
+            "connection": "AI Agent",
+            "setup": {
+              "platform": "Google AI Studio",
+              "requirements": [
+                "Generate API key",
+                "Add credentials to n8n"
+              ]
+            }
+          },
+          {
+            "node_type": "Simple Memory",
+            "connection": "AI Agent",
+            "purpose": "Maintain conversation context",
+            "capabilities": [
+              "Remember user names",
+              "Track conversation history",
+              "Maintain session state"
+            ]
+          }
+        ]
+      },
+      {
+        "step": 3,
+        "name": "Knowledge Base (Google Sheets)",
+        "service": "Google Sheets",
+        "structure": {
+          "sheets": [
+            {
+              "name": "Inventory",
+              "columns": ["Item Name", "Price", "Stock Status"],
+              "purpose": "Menu and availability data"
+            },
+            {
+              "name": "FAQ",
+              "columns": ["Question", "Answer"],
+              "purpose": "Common queries (hours, delivery range)"
+            },
+            {
+              "name": "Orders",
+              "columns": ["Timestamp", "Customer Name", "Phone", "Items", "Quantities", "Total"],
+              "purpose": "Order storage"
+            }
+          ]
+        },
+        "tools": [
+          {
+            "node_type": "Google Sheets",
+            "operation": "Read",
+            "target_sheet": "Inventory",
+            "tool_name": "Get Inventory",
+            "connection": "AI Agent Tool"
+          },
+          {
+            "node_type": "Google Sheets",
+            "operation": "Read",
+            "target_sheet": "FAQ",
+            "tool_name": "Get FAQ",
+            "connection": "AI Agent Tool"
+          },
+          {
+            "node_type": "Google Sheets",
+            "operation": "Append Row",
+            "target_sheet": "Orders",
+            "tool_name": "Post Orders",
+            "connection": "AI Agent Tool"
+          }
+        ]
+      },
+      {
+        "step": 4,
+        "name": "System Instructions",
+        "node_type": "System Message",
+        "instructions": {
+          "role": "You are a helpful restaurant assistant",
+          "rules": [
+            "Only take orders for items listed in the Inventory",
+            "If an item is 'Out of Stock', politely decline",
+            "Save orders to the sheet only after confirming details with the user",
+            "Be friendly and professional",
+            "Verify order details before finalizing"
+          ],
+          "behavioral_guidelines": [
+            "Always check inventory before confirming availability",
+            "Use FAQ data to answer common questions",
+            "Remember customer preferences within the session"
+          ]
+        }
+      },
+      {
+        "step": 5,
+        "name": "Communication Channel",
+        "service": "WhatsApp Business Cloud",
+        "nodes": [
+          {
+            "node_type": "WhatsApp Trigger",
+            "purpose": "Receive incoming messages",
+            "setup": {
+              "requirements": [
+                "Meta for Developers account",
+                "Create Meta app",
+                "Obtain App ID and App Secret",
+                "Configure Webhook URL to n8n workflow"
+              ],
+              "webhook_events": ["messages"]
+            }
+          },
+          {
+            "node_type": "WhatsApp Send Message",
+            "purpose": "Send responses to customers",
+            "configuration": {
+              "message_source": "AI Agent output",
+              "field_mapping": {
+                "text_body": "{{$json.output}}"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "logical_flow": {
+      "steps": [
+        {
+          "sequence": 1,
+          "stage": "Input",
+          "description": "User sends WhatsApp message",
+          "trigger": "WhatsApp Trigger node receives message"
+        },
+        {
+          "sequence": 2,
+          "stage": "Processing",
+          "description": "Message sent to AI Agent",
+          "actions": [
+            "Parse user intent",
+            "Determine required actions"
+          ]
+        },
+        {
+          "sequence": 3,
+          "stage": "Context Retrieval",
+          "description": "AI checks Memory and reads Google Sheets",
+          "data_sources": [
+            "Conversation memory",
+            "Inventory sheet",
+            "FAQ sheet"
+          ],
+          "purpose": "Formulate informed reply"
+        },
+        {
+          "sequence": 4,
+          "stage": "Action Execution",
+          "description": "If order detected, AI uses Post Orders tool",
+          "conditional": true,
+          "action": "Write to Orders sheet"
+        },
+        {
+          "sequence": 5,
+          "stage": "Output",
+          "description": "AI generates text response",
+          "delivery": "WhatsApp Send Message node sends to customer"
+        }
+      ]
+    },
+    "key_features": {
+      "capabilities": [
+        "Conversational AI with context awareness",
+        "Real-time inventory checking",
+        "Automated order logging",
+        "FAQ handling",
+        "Multi-turn conversations"
+      ],
+      "advantages": [
+        "No static responses - dynamic thinking",
+        "Real-time database management",
+        "Scalable architecture",
+        "Easy to modify and extend"
+      ]
+    },
+    "prerequisites": {
+      "accounts_required": [
+        "n8n.cloud (free)",
+        "Google AI Studio (free API key)",
+        "Google account (for Sheets)",
+        "Meta for Developers account",
+        "WhatsApp Business account"
+      ],
+      "technical_requirements": [
+        "HTTPS webhook endpoint",
+        "API key management",
+        "Basic understanding of n8n workflows"
+      ]
+    }
+  }
+}
